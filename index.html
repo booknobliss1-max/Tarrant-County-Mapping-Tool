@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Accessibility Mapping Tool | Civic Evidence Bank</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    height: 100vh;
+}
+
+#map {
+    height: 100vh;
+    width: 100%;
+}
+
+.sidebar {
+    background: #0f172a;
+    color: white;
+    padding: 12px;
+    overflow-y: auto;
+}
+
+h2 {
+    margin-top: 0;
+}
+
+.card {
+    background: #1e293b;
+    padding: 10px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+}
+
+label {
+    font-size: 12px;
+    display: block;
+    margin-top: 8px;
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 6px;
+    border-radius: 6px;
+    border: none;
+    margin-top: 4px;
+}
+
+button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 10px;
+    border: none;
+    border-radius: 8px;
+    background: #22c55e;
+    color: black;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button.secondary {
+    background: #38bdf8;
+}
+
+button.danger {
+    background: #ef4444;
+    color: white;
+}
+
+.report-item {
+    background: #0b1220;
+    padding: 8px;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    font-size: 12px;
+}
+
+.small {
+    font-size: 11px;
+    opacity: 0.8;
+}
+</style>
+</head>
+
+<body>
+
+<div id="map"></div>
+
+<div class="sidebar">
+
+<h2>♿ Accessibility Evidence Bank</h2>
+
+<div class="card">
+    <label>Issue Type</label>
+    <select id="type">
+        <option>Blocked Sidewalk</option>
+        <option>Broken Ramp</option>
+        <option>Missing Curb Cut</option>
+        <option>Unsafe Crossing</option>
+        <option>Transit Barrier</option>
+        <option>Other</option>
+    </select>
+
+    <label>Description</label>
+    <textarea id="desc" placeholder="Describe the barrier..."></textarea>
+
+    <label>Upload Photo (optional)</label>
+    <input type="file" id="photo">
+
+    <button onclick="enableReportMode()">📍 Click Map to Add Report</button>
+    <button class="secondary" onclick="exportData()">⬇ Export Evidence JSON</button>
+    <button class="danger" onclick="clearAll()">🧹 Clear All</button>
+</div>
+
+<h3>Recent Reports</h3>
+<div id="reports"></div>
+
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+// -------------------- MAP INIT --------------------
+const map = L.map('map').setView([32.7555, -97.3308], 12);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: 'OpenStreetMap'
+}).addTo(map);
+
+// -------------------- DATA STORE --------------------
+let reports = JSON.parse(localStorage.getItem("accessReports") || "[]");
+let reportMode = false;
+
+// -------------------- LOAD EXISTING --------------------
+function loadMarkers() {
+    reports.forEach(r => {
+        L.marker([r.lat, r.lng])
+            .addTo(map)
+            .bindPopup(`<b>${r.type}</b><br>${r.desc}`);
+    });
+}
+loadMarkers();
+renderList();
+
+// -------------------- ENABLE REPORT MODE --------------------
+function enableReportMode() {
+    reportMode = true;
+    alert("Click on the map to place your accessibility report.");
+}
+
+// -------------------- MAP CLICK --------------------
+map.on('click', function(e) {
+    if (!reportMode) return;
+
+    const type = document.getElementById("type").value;
+    const desc = document.getElementById("desc").value;
+
+    const newReport = {
+        type,
+        desc,
+        lat: e.latlng.lat,
+        lng: e.latlng.lng,
+        time: new Date().toISOString()
+    };
+
+    reports.push(newReport);
+    localStorage.setItem("accessReports", JSON.stringify(reports));
+
+    L.marker([newReport.lat, newReport.lng])
+        .addTo(map)
+        .bindPopup(`<b>${type}</b><br>${desc}`);
+
+    reportMode = false;
+
+    renderList();
+});
+
+// -------------------- LIST --------------------
+function renderList() {
+    const box = document.getElementById("reports");
+    box.innerHTML = "";
+
+    reports.slice().reverse().forEach(r => {
+        const div = document.createElement("div");
+        div.className = "report-item";
+        div.innerHTML = `
+            <b>${r.type}</b><br>
+            ${r.desc || "No description"}<br>
+            <span class="small">${r.lat.toFixed(4)}, ${r.lng.toFixed(4)}</span>
+        `;
+        box.appendChild(div);
+    });
+}
+
+// -------------------- EXPORT --------------------
+function exportData() {
+    const blob = new Blob([JSON.stringify(reports, null, 2)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "accessibility_evidence_bank.json";
+    a.click();
+}
+
+// -------------------- CLEAR --------------------
+function clearAll() {
+    if (!confirm("Clear all reports?")) return;
+    localStorage.removeItem("accessReports");
+    location.reload();
+}
+</script>
+
+</body>
+</html>
